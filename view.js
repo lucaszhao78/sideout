@@ -158,7 +158,7 @@ function setSky(n){const k=SKY[n]||SKY.noon;V.skyN=n;V.skyM.uniforms.a.value.set
   const c=V.seaG.attributes.color,p=V.seaG.attributes.position,t=new THREE.Color();for(let i=0;i<c.count;i++){t.copy(V.seaA).lerp(V.seaB,Math.pow(clamp((p.getY(i)+100)/200,0,1),.5));t.offsetHSL(0,0,rnd(-.018,.018));c.setXYZ(i,t.r,t.g,t.b);}c.needsUpdate=true;}
 function spray(x,z,n,v){for(let i=0;i<n;i++){const p=V.ps[V.pi=(V.pi+1)%V.PN],a=rnd(TAU),s=rnd(v);p.x=x;p.y=.05;p.z=z;p.vx=Math.cos(a)*s;p.vz=Math.sin(a)*s;p.vy=rnd(.8,1.6+v);p.l=1;}}
 function mark(x,z,r){V.tmp.position.set(x,.026,z);V.tmp.rotation.set(-Math.PI/2,0,0);V.tmp.scale.set(r,r*.85,1);V.tmp.updateMatrix();V.marks.setMatrixAt(V.mi=(V.mi+1)%V.MN,V.tmp.matrix);V.marks.instanceMatrix.needsUpdate=true;}
-function resize(){const c=V.r.domElement,w=c.clientWidth||innerWidth,h=c.clientHeight||innerHeight;V.r.setPixelRatio(Math.min(devicePixelRatio||1,V.low?1:1.75));V.r.setSize(w,h,false);V.cam.aspect=w/h;V.cam.fov=V.fp?clamp(72*Math.max(1,1.1/V.cam.aspect),72,92):clamp(46*Math.max(1,1.25/V.cam.aspect),46,74);V.cam.updateProjectionMatrix();}
+function resize(){const c=V.r.domElement,w=c.clientWidth||innerWidth,h=c.clientHeight||innerHeight;V.r.setPixelRatio(Math.min(devicePixelRatio||1,V.low?1:1.75));V.r.setSize(w,h,false);V.cam.aspect=w/h;V.cam.fov=V.fp?clamp(78*Math.max(1,1.1/V.cam.aspect),78,94):clamp(46*Math.max(1,1.25/V.cam.aspect),46,74);V.cam.updateProjectionMatrix();}
 function drawWorld(G,dt,ui){
   V.time+=dt;const t=V.time,b=G.ball,w=G.wind,ws=hyp(w.x,w.z);
   if(V.cw!==HW)setCourt();V.play.rotation.y=V.f<0?Math.PI:0;
@@ -190,17 +190,13 @@ function markers(G,ui,t){
   const d=G.opt.drill;V.tgt.visible=!ui.menu&&(d==='pass'||d==='set');if(V.tgt.visible)V.tgt.position.set(d==='pass'?clamp(G.P[0].x*.35+G.P[1].x*.3,-2.4,2.4):G.P[1].x,.036,d==='pass'?1.8:1.05);
 }
 function cueFor(G,me,pl){const sp=pl.kind==='spike';if(sp&&me.y===0)return{left:pl.jt-G.t,txt:'Jump'};return{left:pl.t-G.t,txt:sp?'Spike':pl.kind==='set'?'Set':G.n>=2?'Send it over':'Pass'};}
-// First person: the camera rides in your head and follows the ball the way a player's eyes do.
+// First person: the camera rides in your head and always looks straight ahead at the net.
 function setFP(on,ui){V.fp=on;ui.snap=true;V.cam.near=on?.07:.1;V.trail.material.opacity=on?.45:1;V.hid&&V.hid!==V.guys[ui.me]&&V.hid.head.traverse(o=>{if(o._m)o.material=o._m;});V.hid=V.guys[ui.me||0];V.hid.head.traverse(o=>{if(!o.isMesh)return;o._m=o._m||o.material;if(!o._g){o._g=o._m.clone();o._g.colorWrite=false;o._g.depthWrite=false;}o.material=on?o._g:o._m;});V.yaw=V.pit=0;resize();}
 function eyes(G,dt,ui){
-  const p=G.P[ui.me||0],g=V.guys[ui.me||0],F=V.f,b={x:G.ball.x*F,y:G.ball.y,z:G.ball.z*F},h=V.eye||(V.eye=new THREE.Vector3());g.g.updateMatrixWorld(true);g.head.getWorldPosition(h);h.y+=.05;h.x+=Math.sin(V.yaw)*.1;h.z-=Math.cos(V.yaw)*.1;
-  const P=V.camP,mine=p===G.server&&(G.state==='serve'||G.state==='toss'),f=ui.snap?1:1-Math.exp(-dt*(p.dive>0?16:24));P.x+=(h.x-P.x)*f;P.y+=(h.y-P.y)*f;P.z+=(h.z-P.z)*f;if(ui.snap)P.copy(h);
-  let dx=b.x-P.x,dz=b.z-P.z,hd=hyp(dx,dz),yaw=Math.atan2(dx,-dz)*clamp((hd-.25)/1.3,0,1),pit=Math.atan2(b.y-P.y,Math.sin(yaw)*dx-Math.cos(yaw)*dz+.12);pit=pit>2.4||pit<-1.6?-.7:pit*(pit>0?.86:.8);
-  if(mine){yaw=0;pit=G.state==='toss'?clamp(pit*.86,-.1,1.15):-.1;}
-  else if(G.state==='serve'){yaw=clamp(yaw,-.5,.5);pit=-.05;}
-  else if(G.state==='dead'||G.state==='over'){yaw=clamp(yaw,-1.2,1.2);pit=clamp(pit,-.45,.4);}
-  yaw=clamp(yaw,-1.5,1.5);pit=clamp(pit,-.7,1.42);const k=ui.snap?1:1-Math.exp(-dt*((calm?6:9)+(calm?5:13)*Math.min(1,Math.abs(pit-V.pit)+Math.abs(yaw-V.yaw)*.6)));ui.snap=false;V.yaw+=(yaw-V.yaw)*k;V.pit+=(pit-V.pit)*k;
-  V.shake=Math.max(0,V.shake-dt*2.6);const s=calm?0:V.shake*V.shake*.05;V.cam.position.set(P.x+rnd(-s,s),P.y+rnd(-s,s),P.z);V.cam.rotation.set(V.pit,-V.yaw,0,'YXZ');
+  const p=G.P[ui.me||0],g=V.guys[ui.me||0],F=V.f,b={x:G.ball.x*F,y:G.ball.y,z:G.ball.z*F},h=V.eye||(V.eye=new THREE.Vector3());g.g.updateMatrixWorld(true);g.head.getWorldPosition(h);h.y+=.05;h.z-=.26;
+  const P=V.camP,f=ui.snap?1:1-Math.exp(-dt*(p.dive>0?16:24));P.x+=(h.x-P.x)*f;P.y+=(h.y-P.y)*f;P.z+=(h.z-P.z)*f;if(ui.snap)P.copy(h);
+  ui.snap=false;V.yaw=0;V.pit=.09; // eyes fixed on the net: the view never turns
+  V.shake=Math.max(0,V.shake-dt*2.6);const s=calm?0:V.shake*V.shake*.05;V.cam.position.set(P.x+rnd(-s,s),P.y+rnd(-s,s),P.z);V.cam.rotation.set(V.pit,-V.yaw,0,'YXZ');V.cam.updateMatrixWorld();
 }
 function camera(G,dt,ui){
   const P=V.camP,L=V.camL,b=G.ball;let px,py,pz,lx,ly,lz,k=3.2;
