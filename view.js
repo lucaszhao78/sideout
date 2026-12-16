@@ -42,9 +42,9 @@ function poseGuy(r,p,G,dt){
   else if(A==='spikeHit'&&T<.42)k=T<.07?'spikeA':'spikeB';
   else if(A==='bumpHit'&&T<.28)k='bumpHit';else if(A==='setHit'&&T<.3)k='setHit';
   else if(p===G.server&&G.state==='serve')k='serve';else if(p===G.server&&G.state==='toss')k=G.chain&&G.chain.legs>0&&!G.chain.jumped?'coil':G.chain&&G.chain.arm>0?'arm':'toss';
-  else if(p.y>0)k=A==='block'||((!p.hold||p.hold==='set')&&Math.abs(p.z)<1.4&&G.lastTeam!==p.team)?(p.hold==='set'?'blockS':'block'):'load';
+  else if(p.y>0)k=A==='block'||Math.abs(p.z)<1.4&&G.lastTeam!==p.team?'block':'load';
   else if(G.state==='dead'||G.state==='over')k=A==='cheer'?'cheer':A==='sad'?'sad':'idle';
-  else if(p.hold==='hit')k='bump';else if(p.hold==='set')k='set';
+  else if(p.hold){const q=G.plan&&G.plan.p===p?G.plan:null;k=!q||q.t-G.t>.6?'ready':q.kind==='spike'?'ready':p.hold==='spike'?(q.kind==='set'?'arm':'bump'):q.kind==='set'?'set':'bump';}
   else if(near&&p.human<0&&!p.remote)k=G.plan.kind==='set'?'set':G.plan.kind==='bump'?'bump':'ready';
   const tg=POSE[k];if(!r.cur)r.cur=tg.slice();
   const sn=k==='spikeA'||k==='spikeB'||k==='setHit'||k==='bumpHit'?34:15,f=1-Math.exp(-dt*sn);for(let i=0;i<11;i++)r.cur[i]+=(tg[i]-r.cur[i])*f;
@@ -184,12 +184,13 @@ function drawWorld(G,dt,ui){
 function markers(G,ui,t){
   const hs=G.P.filter(p=>p.human>=0),live=G.state==='rally',pl=live?G.plan:null,me=pl&&(pl.p.human>=0||G.demo&&pl.p.id===0)?pl.p:null,as=G.opt.assist&&!ui.menu;
   V.landR.visible=as&&live;if(V.landR.visible){V.landR.position.set(G.land.x,.036,G.land.z);const o=Math.abs(G.land.x)>HW+R||Math.abs(G.land.z)>HL+R;V.landR.material.color.set(o?0xff3d1f:0xffffff);}
-  const c=ui.cue=me&&as&&!(G.out&&G.n===0&&G.lastTeam!==me.team)?cueFor(G,me,pl):null;V.cueIn.visible=V.cueOut.visible=!!c;
-  if(c){V.cueIn.position.set(pl.sx,.04,pl.sz);V.cueOut.position.set(pl.sx,.042,pl.sz);const r=.46+clamp(c.left,0,1.4)*1.5;V.cueOut.scale.setScalar(r);const hot=Math.abs(c.left)<.11;V.cueIn.material.color.set(hot?0x39d98a:0xffd23f);V.cueOut.material.color.set(hot?0x39d98a:0xffffff);V.cueOut.material.opacity=clamp(1.3-c.left,.15,.95);}
-  for(let k=0;k<2;k++){const p=hs.find(h=>h.human===k);V.ret[k].visible=!!p&&!ui.menu&&!(G.opt.drill==='pass'||G.opt.drill==='set'||G.opt.drill==='block');V.you[k].visible=!!p&&!ui.menu&&!V.fp;if(p){V.ret[k].position.set(p.aim.x,.045,p.aim.z);V.you[k].position.set(p.x,p.y+2.25+Math.sin(t*4)*.04,p.z);V.you[k].rotation.y=t*2;}}
-  const d=G.opt.drill;V.tgt.visible=!ui.menu&&(d==='pass'||d==='set');if(V.tgt.visible)V.tgt.position.set(d==='pass'?clamp(G.P[0].x*.35+G.P[1].x*.3,-2.4,2.4):G.P[1].x,.036,d==='pass'?1.8:1.05);
+  let c=ui.cue=me&&as&&!(G.out&&G.n===0&&G.lastTeam!==me.team)?cueFor(G,me,pl):null;if(!ui.cue&&G.state==='toss'&&G.server&&(G.server.human>=0||G.demo)&&!ui.menu&&as)ui.cue=serveCue(G);c=ui.cue;V.cueIn.visible=V.cueOut.visible=!!c;
+  if(c){V.cueIn.position.set(c.x,.04,c.z);V.cueOut.position.set(c.x,.042,c.z);const r=.46+clamp(c.left,0,1.4)*1.5;V.cueOut.scale.setScalar(r);const hot=Math.abs(c.left)<.11;V.cueIn.material.color.set(hot?0x39d98a:0xffd23f);V.cueOut.material.color.set(hot?0x39d98a:0xffffff);V.cueOut.material.opacity=clamp(1.3-c.left,.15,.95);}
+  for(let k=0;k<2;k++){const p=hs.find(h=>h.human===k);V.ret[k].visible=!!p&&!ui.menu&&!(G.opt.drill==='pass'||G.opt.drill==='block');V.you[k].visible=!!p&&!ui.menu&&!V.fp;if(p){V.ret[k].position.set(p.aim.x,.045,p.aim.z);V.you[k].position.set(p.x,p.y+2.25+Math.sin(t*4)*.04,p.z);V.you[k].rotation.y=t*2;}}
+  const d=G.opt.drill;V.tgt.visible=!ui.menu&&d==='pass';if(V.tgt.visible)V.tgt.position.set(d==='pass'?clamp(G.P[0].x*.35+G.P[1].x*.3,-2.4,2.4):G.P[1].x,.036,d==='pass'?1.8:1.05);
 }
-function cueFor(G,me,pl){const sp=pl.kind==='spike';if(sp&&me.y===0)return{left:pl.jt-G.t,txt:'Jump'};return{left:pl.t-G.t,txt:sp?'Spike':pl.kind==='set'?'Set':G.n>=2?'Send it over':'Pass'};}
+function cueFor(G,me,pl){const w=me.want||(G.n>=2?'spike':'pass');return{left:pl.t-G.t,txt:w==='spike'?'Spike':w==='over'?'Over':'Pass',x:pl.sx,z:pl.sz};}
+function serveCue(G){const p=G.server,b=G.ball,Y=p.js?REACH+.58:REACH;return{left:(b.vy+Math.sqrt(Math.max(0,b.vy*b.vy+2*GRAV*(b.y-Y))))/GRAV,txt:'Release',x:p.x,z:p.z,serve:true};}
 // First person: the camera rides in your head and always looks straight ahead at the net.
 function setFP(on,ui){V.fp=on;ui.snap=true;V.cam.near=on?.07:.1;V.trail.material.opacity=on?.45:1;V.hid&&V.hid!==V.guys[ui.me]&&V.hid.head.traverse(o=>{if(o._m)o.material=o._m;});V.hid=V.guys[ui.me||0];V.hid.head.traverse(o=>{if(!o.isMesh)return;o._m=o._m||o.material;if(!o._g){o._g=o._m.clone();o._g.colorWrite=false;o._g.depthWrite=false;}o.material=on?o._g:o._m;});V.yaw=V.pit=0;resize();}
 function eyes(G,dt,ui){
