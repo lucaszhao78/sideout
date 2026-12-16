@@ -62,7 +62,7 @@ kbd{font:700 13px/1 Figtree,sans-serif;background:rgba(255,255,255,.16);border-r
 #cue,.call{position:absolute;left:0;top:0;font-weight:800;white-space:nowrap;text-shadow:0 1px 5px rgba(7,44,59,.95);pointer-events:none}
 #cue{font-size:19px;color:var(--sun)}.call{background:#fff;color:#07303f;border-radius:10px;padding:3px 10px;text-shadow:none;font-size:15px}
 #pw{position:absolute;width:74px;height:8px;border-radius:4px;background:rgba(7,44,59,.7);left:0;top:0;overflow:hidden}#pw i{display:block;height:100%;background:var(--sun);width:0}
-#map{width:120px;height:200px}#br{position:absolute;left:0;top:0;border:4px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px rgba(7,44,59,.55),inset 0 0 0 1.5px rgba(7,44,59,.55)}
+#map{width:120px;height:200px}#ba{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px}#br{position:absolute;left:0;top:0;border:4px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px rgba(7,44,59,.55),inset 0 0 0 1.5px rgba(7,44,59,.55)}
 #ks{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:10px 8px;display:flex;flex-wrap:wrap;justify-content:center;row-gap:7px;font-size:13.5px;max-width:calc(100% - 24px);width:max-content}
 #ks>div{display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;padding:0 10px}#ks>div+div{border-left:1px solid rgba(255,255,255,.18)}#ks span{white-space:nowrap}#ks em{font-style:normal;display:inline-block;min-width:38px}
 kbd.on{background:var(--sun);color:#2b2100}
@@ -87,13 +87,13 @@ kbd.on{background:var(--sun);color:#2b2100}
 <div id="cm" class="pan"><b id="gr">Contact</b><div id="bar"><div id="pin"></div></div><div id="lb"><span>Late</span><span>Early</span></div><small id="gd">Your touch is graded here</small><div id="bd"><div>Timing<i></i></div><div>Position<i></i></div><div>Power<i></i></div></div></div><canvas id="map" class="pan" width="240" height="400" hidden aria-label="Court map"></canvas></div>
 <div id="wd" class="pan"><svg id="wa" viewBox="-13 -13 26 26"><path d="M0-11 8 8 0 3.5-8 8z" fill="#ffd23f"/></svg><span id="wt"></span><span id="pg"></span></div>
 <div id="dr" class="pan" hidden><h2 id="dh"></h2><p id="dp"></p><p id="st"></p><div id="dots"></div><p id="ds" style="margin:8px 0 0"></p><button id="dw">Watch a demo</button><button id="dn" hidden></button></div>
-<div id="msg" role="status"></div><div id="br" hidden></div><div id="cue"></div><div id="pw" hidden><i></i></div><div id="sv" class="pan" hidden><div id="sh"></div><div class="lk"><b>Toss</b><u><s></s><i></i></u></div><div class="lk"><b>Legs</b><u><i></i></u></div><div class="lk"><b>Arm</b><u><i></i></u></div><div class="lk"><b>Contact</b><u><i></i></u></div></div><div id="ks" class="pan"></div>
+<div id="msg" role="status"></div><div id="br" hidden><svg id="ba" viewBox="-12 -12 24 24"><path d="M0-9 7 4 0 1-7 4z" fill="#ffd23f" stroke="#072c3b" stroke-width="1.2"/></svg></div><div id="cue"></div><div id="pw" hidden><i></i></div><div id="sv" class="pan" hidden><div id="sh"></div><div class="lk"><b>Toss</b><u><s></s><i></i></u></div><div class="lk"><b>Legs</b><u><i></i></u></div><div class="lk"><b>Arm</b><u><i></i></u></div><div class="lk"><b>Contact</b><u><i></i></u></div></div><div id="ks" class="pan"></div>
 <div id="tc" hidden><div id="stick"><i></i></div><button data-k="hit">Hit</button><button data-k="set">Set</button><button data-k="jump">Jump</button><button data-k="dive">Dive</button><button data-k="soft">Soft</button><button data-k="trick">Trick</button></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="sim.js"></script>
-<script src="view.js"></script>
-<script src="net.js"></script>
-<script src="main.js"></script>
+<script src="sim.js?v=1797453961"></script>
+<script src="view.js?v=1797453961"></script>
+<script src="net.js?v=1797453961"></script>
+<script src="main.js?v=1797453961"></script>
 </body></html>
