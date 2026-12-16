@@ -7,7 +7,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, hyp=Math.hypot;
 const rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(6.2832*Math.random());
 // [normal, with Soft held, with Trick held]
-const SHOTS={bump:['Pass','High pass','Send over'],set:['Set','Quick set','Set over'],spike:['Spike','Roll shot','Cut shot'],tip:['Tip','Drop shot','Poke']},SERVES=['Topspin','Float','Cut'];
+const SHOTS={bump:['Pass','Pass','Over'],set:['Pass','Pass','Over'],spike:['Spike','Spike','Spike'],tip:['Over','Over','Over']},SERVES=['Topspin','Float','Cut'];
 const shotName=(k,m)=>SHOTS[k][m==='soft'?1:m==='trick'?2:0];
 const LEVELS=[
   {name:'Rookie', q:.60,sd:.16,speed:.80,react:.34,block:.30,smart:.25,pow:.45},
@@ -88,7 +88,7 @@ class Game{
     this.state='serve';this.stateT=0;this.touches=0;this.last=null;this.lastBlock=false;this.who=null;this.plan=null;this.atk=null;this.rally=0;this.pred=[];
     const b=this.ball;b.vx=b.vy=b.vz=b.sx=b.sy=b.sz=b.kn=0;b.tape=0;
     const sv=this.server=this.team(this.serving)[this.solo?0:this.serveIdx[this.serving]];
-    for(const p of this.P){if(p.gone)continue;p.y=p.vy=p.vx=p.vz=0;p.dive=p.rec=0;p.hold=null;p.swing=null;p.noSpike=false;p.anim='ready';p.reach=0;p.yaw=p.team?0:Math.PI;
+    for(const p of this.P){if(p.gone)continue;p.y=p.vy=p.vx=p.vz=0;p.dive=p.rec=0;p.hold=null;p.swing=p.rel=p.ctc=p.want=null;p.noSpike=false;p.anim='ready';p.reach=0;p.yaw=p.team?0:Math.PI;
       if(p===sv){p.x=clamp(p.x,1-HW,HW-1);p.z=p.s*(HL+.7);p.aimS={x:rnd(.8-HW,HW-.8),z:-p.s*rnd(HL*.62,HL*.9)};}
       else if(p.team===this.serving){p.home={x:0,z:p.s*1.6};}
       else p.home=this.solo?{x:0,z:p.s*HL*.68}:{x:p.i?2:-2,z:p.s*5.3};}
@@ -110,7 +110,7 @@ class Game{
     const v=drive(b,tgt,sp,fl?0:cut?(C?24:14):C?(air?66:40):(air?48:26),this.wind,q>.3,cut?(aim.x>b.x?1:-1)*p.s*62:0);
     Object.assign(b,{vx:v.x,vy:v.y,vz:v.z,sx:v.s.x,sy:v.s.y,sz:v.s.z,kn:fl?1.6+q*1.6:0,kp:rnd(6.28),t:0,tape:0});
     this.srvQ=q*(air?1.3:1);this.state='rally';this.stateT=0;this.touches=1;this.last=p;this.lastTeam=p.team;this.rally=1;this.atk={p,kind:'serve'};this.anim(p,'spikeHit');
-    this.chain=null;this.ev('touch',{p,kind:'serve',q,off,speed:hyp(v.x,v.y,v.z),parts,name:(air?'Jump ':'')+(fl?'float':cut?'cut':'topspin')+' serve'});this.afterTouch();this.share(p,this.events.findLast(e=>e.type==='touch'));
+    this.chain=null;this.ev('touch',{p,kind:'serve',q,off,speed:hyp(v.x,v.y,v.z),parts,name:fl?'safe serve':'power serve'});this.afterTouch();this.share(p,this.events.findLast(e=>e.type==='touch'));
   }
 
   // ---------- contact ----------
@@ -143,7 +143,7 @@ class Game{
     }else if(kind==='tip'&&mod==='trick'){ // poke: stiff knuckles, flat and deep
       v=drive(b,N({x:aim.x,y:R,z:-s*Math.max(HL*.72,Math.abs(aim.z))},.25+n*1.2),12.5,0,this.wind);
     }else if(kind==='spike'){
-      top=20+30*charge;const sp=12.5+11*charge*(.55+.45*q);
+      const H=p.human>=0;top=H?45+35*charge:20+30*charge;const sp=(H?18:12.5)+(H?14:11)*charge*(.55+.45*q);
       const t=N({x:aim.x,y:R,z:aim.z-s*(off>.35?(off-.35)*3:0)},.22+n*1.5,.25+n*1.6);
       v=drive(b,t,sp,top,this.wind,!(q<.4&&off<-.3));
     }else if(kind==='tip'){
@@ -203,8 +203,9 @@ class Game{
     const s=p.s,at=(i,kind)=>{const a=this.pred,t=this.predT+(i/4+1)*DT,f=kind==='bump'?.35:kind==='set'?.12:.3;
       return{kind,t,x:a[i],y:a[i+1],z:a[i+2],sx:a[i],sz:a[i+2]+s*f,p};};
     const free=p.y>0?Math.max(0,.4):0,ok=pl=>hyp(pl.sx-p.x,pl.sz-p.z)/(RUN*p.lv.speed)<pl.t-this.t-free+.12;
-    if(n===2&&!p.noSpike){const i=this.find(s,REACH+.58,.25);if(i>=0){const pl=at(i,'spike');pl.jt=pl.t-.34;if(Math.abs(pl.z)<4.2&&hyp(pl.sx-p.x,pl.sz-p.z)/(RUN*p.lv.speed)<pl.jt-this.t+(p.human>=0?.7:.25))return pl;if(p.y>.05&&p.planK==='spike')return pl;}}
-    if(n>=1){const i=this.find(s,2.17);if(i>=0){const pl=at(i,'set');if(ok(pl))return pl;}}
+    const hw=p.human>=0?p.want||(n===2?'spike':'pass'):null;
+    if((hw?hw==='spike':n===2)&&!p.noSpike){const i=this.find(s,REACH+.58,.25);if(i>=0){const pl=at(i,'spike');pl.jt=pl.t-.34;if(Math.abs(pl.z)<(hw?5.5:4.2)&&hyp(pl.sx-p.x,pl.sz-p.z)/(RUN*p.lv.speed)<pl.jt-this.t+(hw?.35:.25)&&(!hw||p.y>0||pl.t-this.t>.14))return pl;if(p.y>.05&&p.planK==='spike')return pl;}}
+    if(n>=1||hw&&hw!=='pass'){const i=this.find(s,2.17);if(i>=0){const pl=at(i,'set');if(ok(pl))return pl;}}
     let i=this.find(s,.9,.05);if(i<0)i=Math.max(0,this.pred.length-4);
     return at(i,'bump');
   }
@@ -226,59 +227,58 @@ class Game{
     let dy=want-p.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));p.yaw+=dy*Math.min(1,dt*11);
   }
 
+  // Three shots, one button each: spike (I.hit), over the net (I.set), pass to your teammate (I.jump).
+  // Hold, then release as the ball reaches you. Jumping, diving and blocking happen on their own.
   stepHuman(p,I,dt){
-    const e={h:I.hit&&!I._h,s:I.set&&!I._s,rh:!I.hit&&I._h,rs:!I.set&&I._s,j:I.jump&&!I._j,d:I.dive&&!I._d};I._h=I.hit;I._s=I.set;I._j=I.jump;I._d=I.dive;
-    const isSrv=p===this.server;
+    const e={spike:[I.hit,I._h],over:[I.set,I._s],pass:[I.jump,I._j]};I._h=I.hit;I._s=I.set;I._j=I.jump;
+    let down=null,up=null;for(const k in e){if(e[k][0]&&!e[k][1])down=k;if(!e[k][0]&&e[k][1])up=k;}
+    const b=this.ball,t=this.t,s=p.s,isSrv=p===this.server;
     if(this.state==='serve'){
-      if(isSrv){this.push(p,I.lockMove?0:I.mx*3,0,dt);p.x=clamp(p.x,.2-HW,HW-.2);p.st0=p.st0||0;
-        if(e.d){p.st0=(p.st0+1)%3;this.ev('stype',{p});}const kind=['top','float','cut'][p.st0];
-        if(p.hold==='toss'){p.holdT+=dt;if(e.rs){p.hold=null;this.toss(p,kind,clamp(p.holdT/.85,.05,1));}}
-        else if(e.s&&this.stateT>.2){p.hold='toss';p.holdT=0;}
-        else if(e.h&&this.stateT>.25)this.toss(p,kind);}
+      if(isSrv){this.push(p,I.lockMove?0:I.mx*3,0,dt);p.x=clamp(p.x,.2-HW,HW-.2);if(down==='spike'||down==='over')p.sb=down;if(p.sb&&!e[p.sb][0])p.sb=null;
+        if(p.sb&&this.stateT>.25){const k=p.sb;p.sb=null;p.js=k==='spike';this.toss(p,p.js?'top':'float');p.hold='serve';p.sk=k;}}
       else this.freeMove(p,I,dt);
       return;
     }
     if(this.state==='toss'&&isSrv){
-      this.push(p,0,0,dt);const C=this.chain;
-      if(C){
-        if(p.y===0&&!C.jumped){if(I.jump)C.legs=Math.min(1,C.legs+dt/.42);else if(C.legs>0){C.jumped=true;this.jump(p,0,-p.s*1.5,2.5+1.25*C.legs);}}
-        if(I.hit){p.hold='arm';C.arm=Math.min(1,C.arm+dt/.36);}
-        if(e.rh){const s=this.ball.y-(p.y+REACH),h=hyp(this.ball.x-p.x,this.ball.z-p.z);this.anim(p,'spikeHit');p.hold=null;
-          if(Math.abs(s)<.75&&h<1.6&&this.stateT>.3)this.serveHit(p,s/.75*.95,p.aim);else{C.arm=0;this.ev('whiff',{p,off:s>0?1:-1});}}
-        return;
-      }
-      if(e.j){this.jump(p,0,-p.s*1.5);}
-      if(p.hold!=='serve'&&this.stateT<.1)p.hold='serve';
-      if((e.rh||e.rs)&&this.stateT>.35){const s=this.ball.y-(p.y+REACH),h=hyp(this.ball.x-p.x,this.ball.z-p.z);this.anim(p,'spikeHit');p.hold=null;
-        if(Math.abs(s)<.75&&h<1.5)this.serveHit(p,s/.75*.95,p.aim);else this.ev('whiff',{p,off:s>0?1:-1});}
-      else if(!I.hit&&!I.set&&p.hold==='serve'&&this.stateT<=.35)p.hold=null;
+      this.push(p,0,0,dt);if(p.js&&p.y===0&&b.vy<0&&b.y<4.0)this.jump(p,0,-s*1.5);
+      const off=(b.y-p.y-REACH)/.75,hit=o=>{p.hold=null;this.anim(p,'spikeHit');this.serveHit(p,o*.95,p.aim);};
+      if(p.hold==='serve'){if(up===p.sk){if(this.stateT>.35&&Math.abs(off)<1)hit(off);else{p.hold=null;this.ev('whiff',{p,off:off>0?1:-1});}}
+        else if(b.vy<0&&off<-.62)hit(-.62);} // held too long: a weak serve, not a miss
       return;
     }
+    if(this.state!=='rally')p.hold=p.rel=p.ctc=p.want=null;
     if(p.dive>0){this.diveReach(p);return;}
-    p.reach=p.y>0?I.mx:0;if(p.rec>0)return;
-    const mod=I.soft?'soft':I.trick?'trick':null;p.mod=mod;
-    if(e.j)this.jump(p);
-    if(e.d){const L=this.plan&&this.plan.p===p?this.plan:null;let dx=I.mx,dz=I.mz;if(!dx&&!dz){dx=(L?L.x:p.x)-p.x;dz=(L?L.z:p.z-p.s)-p.z;}this.startDive(p,dx,dz);return;}
-    if(e.h){p.hold='hit';p.holdT=0;}else if(e.s){p.hold='set';p.holdT=0;}
+    p.reach=p.y>0&&p.anim==='block'?I.mx:0;if(p.rec>0&&p.y===0&&p.rec>.1){p.hold=null;return;}
+    if(down&&this.state==='rally'){p.hold=down;p.holdT=0;p.rel=null;}
     if(p.hold)p.holdT+=dt;
-    if(p.y===0)this.freeMove(p,I,dt);
-    else if(this.opt.assist&&this.state==='rally'&&this.canTouch(p)&&p.team===this.lastTeam){ // gentle air drift toward the ball
-      const b=this.ball;p.vx+=clamp(b.x-p.x,-1,1)*7*dt;p.vz+=clamp(b.z+p.s*.3-p.z,-1,1)*7*dt;}
-    const rel=p.hold==='hit'&&e.rh?'hit':p.hold==='set'&&e.rs?'set':null;
-    if(rel){p.swing={k:rel,c:clamp(p.holdT/.55,.15,1),t:0,m:mod};p.hold=null;if(p.y>.1)this.anim(p,'spikeHit');}
-    const air=p.y>.1,pick=k=>air?(k==='hit'?'spike':'tip'):k==='set'&&this.ball.y>1.5?'set':'bump';
-    if(this.canTouch(p)){
-      if(p.swing){const k=pick(p.swing.k),pr=this.probe(p,k);
-        if(pr.ok&&(pr.off<.85)){p._h=pr.h;this.doHit(p,k,pr.q,pr.off,p.swing.c,p.aim,p.swing.m);return;}}
-      else if(p.hold&&!air){ // held through the sweet spot: a safe, ordinary touch
-        const k=pick(p.hold),pr=this.probe(p,k);if(pr.ok&&pr.off<-.3&&this.ball.vy<0){p._h=pr.h;this.doHit(p,k,Math.min(pr.q,.62),pr.off,.5,p.aim,mod);p.hold=null;return;}}
-      else if(p.hold&&this.opt.assist&&this.ball.vy<0){ // very late in the air: a weak hit beats a miss
-        const k=pick(p.hold),pr=this.probe(p,k);if(pr.ok&&pr.off<-.6){p._h=pr.h;this.doHit(p,k,.42,pr.off,.25,p.aim,mod);p.hold=null;return;}}
+    if(up&&up===p.hold){p.rel={k:up,t,c:clamp(p.holdT/.55,.15,1)};p.hold=null;}
+    if(p.rel&&t-p.rel.t>.5&&!p.ctc){if(this.who===p)this.ev('whiff',{p,off:1});p.rel=null;}
+    const want=p.hold||(p.rel&&p.rel.k)||null,can=this.canTouch(p)&&this.state==='rally';
+    if(want!==p.want){p.want=want;if(can&&want&&this.who!==p&&this.who&&this.who.team===p.team)this.who=p;if(this.who===p)this.replan();}
+    const pl=this.plan&&this.plan.p===p?this.plan:null;
+    // block on your own: stand at the net in front of the hitter
+    const op=this.plan;if(p.y===0&&this.n===2&&op&&op.p.team!==p.team&&op.kind==='spike'&&Math.abs(p.z)<1.5&&Math.abs(p.x-op.x)<1.4&&t>=op.t-.27&&t<op.t+.1){this.jump(p,clamp((op.x-p.x)/.3,-2.4,2.4),0);this.anim(p,'block');return;}
+    if(p.y===0){
+      if(pl&&want&&can){
+        if(pl.kind==='spike'&&t>=pl.jt){if(hyp(pl.sx-p.x,pl.sz-p.z)<1.2&&pl.t-t>.12){const h=pl.t-t;this.jump(p,clamp((pl.sx-p.x)/h,-2.8,2.8),clamp((pl.sz-p.z)/h,-2.8,2.8));return;}p.noSpike=true;this.replan();}
+        else if(pl.kind==='bump'){const left=pl.t-t,d=hyp(pl.sx-p.x,pl.sz-p.z);if(left<.4&&left>0&&d>left*RUN+.8&&d<3.4){this.startDive(p,pl.x-p.x,pl.z-p.z);return;}}
+      }
+      this.freeMove(p,I,dt);
+    }else if(can&&p.team===this.lastTeam&&p.anim!=='block'){p.vx+=clamp(b.x-p.x,-1,1)*6*dt;p.vz+=clamp(b.z+s*.3-p.z,-1,1)*6*dt;}
+    if(!can||!want){p.ctc=null;return;}
+    if(!p.ctc&&pl&&b.vy<0){const pr=this.probe(p,pl.kind);if(b.y<=this.sweet(p,pl.kind).y+.03&&pr.h<1&&pr.off>-1)p.ctc={k:pl.kind,t};}
+    if(p.ctc){
+      const pr=this.probe(p,p.ctc.k),go=(err,c)=>{const q=clamp(1-Math.max(0,Math.abs(err)-.035)*(err<0?7:2.6)-Math.max(0,pr.h-.5)*.5,.12,1);p._h=pr.h;const k=p.ctc.k;p.ctc=p.rel=p.hold=p.want=null;this.shot(p,want,k,q,clamp(err<0?err/.1:err/.4,-1,1),c);};
+      if(p.rel)go(p.ctc.t-p.rel.t,p.rel.c);
+      else if(pr.off<-.55||pr.h>=1)go(-.11,.4); // held too long: still a touch, just a weak one
     }
-    if(p.swing){p.swing.t+=dt;if(p.swing.t>.2){if(this.state==='rally'&&this.who===p)this.ev('whiff',{p,off:this.ball.y>p.y+1.5?1:-1});p.swing=null;if(!air)p.rec=.1;}}
+  }
+  shot(p,want,k,q,off,c){
+    if(want==='spike')this.doHit(p,'spike',q,off,c,p.aim);
+    else this.doHit(p,k==='bump'?'bump':'set',q,off,c,p.aim,want==='over'?'trick':null);
   }
   freeMove(p,I,dt){
-    const m=hyp(I.mx,I.mz),slow=p.hold?.85:1;
+    const m=hyp(I.mx,I.mz),slow=p.hold?.92:1;
     if(m>.1)this.push(p,I.mx/Math.max(1,m)*RUN*slow,I.mz/Math.max(1,m)*RUN*slow,dt);
     else if(this.opt.assist&&this.state==='rally'&&this.plan&&this.plan.p===p&&this.t>p.react&&!(this.out&&this.n===0)){
       const pl=this.plan;let tx=pl.sx,tz=pl.sz;
@@ -288,7 +288,7 @@ class Game{
     else if(this.opt.assist&&this.state!=='rally'&&p.home&&p!==this.server)this.go(p,p.home.x,p.home.z,3.2,dt);
     else this.push(p,0,0,dt);
   }
-  diveReach(p){const b=this.ball;if(this.canTouch(p)&&b.y<1.05&&hyp(b.x-p.x-Math.sin(p.yaw)*.45,b.z-p.z-Math.cos(p.yaw)*.45)<.95)this.doHit(p,'bump',.62+rnd(-.12,.12),0,.5,this.openSpot(p,.4));}
+  diveReach(p){const b=this.ball;if(this.canTouch(p)&&b.y<1.05&&hyp(b.x-p.x-Math.sin(p.yaw)*.45,b.z-p.z-Math.cos(p.yaw)*.45)<.95)this.doHit(p,'bump',.62+rnd(-.12,.12),0,.5,p.human>=0?p.aim:this.openSpot(p,.4),p.human>=0&&p.want&&p.want!=='pass'?'trick':null);}
 
   openSpot(p,smart){
     const opp=this.team(1-p.team),s=-p.s;let best=null,bs=-1;
@@ -298,7 +298,7 @@ class Game{
   stepAI(p,dt){
     const lv=p.lv,sp=RUN*lv.speed,s=p.s,t=this.t;
     if(this.state==='serve'){
-      if(p===this.server){this.push(p,0,0,dt);if(this.stateT>this.serveWait){p.js=Math.random()<lv.smart*.75;this.toss(p,Math.random()<.18?'cut':!p.js&&Math.random()<.55?'float':'top');p.sErr=gauss()*lv.sd*1.5;}}
+      if(p===this.server){this.push(p,0,0,dt);if(this.stateT>this.serveWait){p.js=Math.random()<lv.smart*.75;this.toss(p,!p.js&&Math.random()<.55?'float':'top');p.sErr=gauss()*lv.sd*1.5;}}
       else if(p.home)this.go(p,p.home.x,p.home.z,3.4,dt);
       return;
     }
@@ -329,7 +329,6 @@ class Game{
             let aim=this.openSpot(p,lv.smart),kind='spike',mod=null;
             if(Math.random()<(blk?.16+.14*lv.smart:.1))kind='tip';
             else if(blk&&Math.random()<lv.smart)aim={x:(this.ball.x>0?-1:1)*rnd(HW*.3,HW*.85),z:-s*rnd(HL*.5,HL*.85)};
-            const z=Math.random();if(kind==='tip')mod=z<.25?'soft':z<.5?'trick':null;else if(z<.07+.06*lv.smart)mod='soft';else if(z>.94-.06*lv.smart)mod='trick';
             if(this.demoShot){[kind,mod]=this.demoShot;aim={x:1.8,z:-s*4.5};}
             this.doHit(p,kind,clamp(lv.q+gauss()*lv.sd-Math.max(0,pr.h-.5)*.4,.1,1),gauss()*.3,clamp(lv.pow+rnd(-.15,.15),.1,1),aim,mod);
           }else p.noSpike=true;
@@ -341,7 +340,7 @@ class Game{
       if(pl.kind==='bump'&&left<.4&&d>left*sp+.85&&d<3.4){this.startDive(p,pl.x-p.x,pl.z-p.z);return;}
       if(left<=DT*1.5&&this.canTouch(p)){
         const pr=this.probe(p,pl.kind);
-        if(pr.h<1&&Math.abs(pr.off)<1.2)this.doHit(p,pl.kind,clamp(lv.q+.08+gauss()*lv.sd-Math.max(0,pr.h-.4)*.5,.08,1),gauss()*.2,.6,this.openSpot(p,lv.smart));
+        if(pr.h<1&&Math.abs(pr.off)<1.2)this.doHit(p,pl.kind,clamp(lv.q+.08+gauss()*lv.sd-Math.max(0,pr.h-.4)*.5,.08,1),gauss()*.2,.6,this.openSpot(p,lv.smart),this.demo&&this.opt.drill==='over'?'trick':null);
       }
       return;
     }
@@ -376,9 +375,9 @@ class Game{
   blocks(pz){
     const b=this.ball;
     for(const p of this.P){
-      if(p.remote||p.y<.1||Math.abs(p.z)>1.35||p.hold&&p.hold!=='set'||p.swing||p.anim==='spikeHit'||p.team===this.lastTeam||p===this.last)continue;
+      if(p.remote||p.y<.1||Math.abs(p.z)>1.35||p.hold&&p.human<0||p.swing||p.anim==='spikeHit'||p.team===this.lastTeam||p===this.last)continue;
       const pl=-p.s*.1;if(!((pz-pl)*p.s<=0&&(b.z-pl)*p.s>0))continue;
-      const rc=(p.reach||0)*.32,give=p.hold==='set',dx=b.x-p.x-rc,dy=b.y-(p.y+2.2-Math.abs(rc)*.3);if(Math.abs(dx)>.56||dy>.45||dy<-.6)continue;
+      const rc=(p.reach||0)*.32,give=false,dx=b.x-p.x-rc,dy=b.y-(p.y+2.2-Math.abs(rc)*.3);if(Math.abs(dx)>.56||dy>.45||dy<-.6)continue;
       if(p.anim!=='block')this.anim(p,'block');
       const sp=hyp(b.vx,b.vz),soft=give||Math.abs(dx)>.4||dy>.3;b.sx=b.sy=b.sz=0;b.kn=0;
       if(soft){b.vz*=give?.16:.32;b.vx=b.vx*(give?.15:.4)+dx*(give?1:3);b.vy=(give?4.6:3.2)+rnd(give?.6:1.5);this.touches=1;}
@@ -467,9 +466,9 @@ class Game{
 
   // ---------- drills ----------
   startDrill(){
-    const d=this.opt.drill==='shots'?'spike':this.opt.drill,me=this.P[0],pal=this.P[1],o=this.P[2],o2=this.P[3],b=this.ball;
+    const d=(this.opt.drill==='over'?'pass':this.opt.drill),me=this.P[0],pal=this.P[1],o=this.P[2],o2=this.P[3],b=this.ball;
     Object.assign(b,{vx:0,vy:0,vz:0,sx:0,sy:0,sz:0,kn:0,tape:0});
-    for(const p of this.P){p.dive=p.rec=p.y=p.vx=p.vz=p.vy=0;p.hold=null;p.swing=null;p.home=null;p.anim='ready';p.off=p!==me;}
+    for(const p of this.P){p.dive=p.rec=p.y=p.vx=p.vz=p.vy=0;p.hold=null;p.swing=p.rel=p.ctc=p.want=null;p.noSpike=false;p.home=null;p.anim='ready';p.off=p!==me;}
     this.touches=0;this.last=null;this.lastBlock=false;this.who=null;this.plan=null;this.atk=null;this.rally=2;this.judged=false;this.state='rally';this.stateT=0;this.server=null;
     const feed=(from,to,T,last,n)=>{Object.assign(b,from);const v=solve(b,to,T,0,this.wind);b.vx=v.x;b.vy=v.y;b.vz=v.z;this.last=last;this.lastTeam=last.team;this.touches=n;this.afterTouch();this.who=me;this.n=n;me.react=this.t+.1;this.replan();this.ev('feed',{});};
     const put=(p,x,z)=>{p.x=x;p.z=z;p.yaw=p.team?0:Math.PI;};
@@ -480,7 +479,8 @@ class Game{
     if(d==='block'){put(me,rnd(-1,1),1.2);put(pal,0,5.5);o.off=false;put(o2,-1,-1.6);const x=rnd(-2,2);put(o,x+.5,-3.6);feed({x:-1,y:2.2,z:-1.5},{x,y:2.95,z:-1.05},1.75,o2,2);this.who=o;this.replan();}
   }
   drillCheck(){
-    const d=this.opt.drill==='shots'?'spike':this.opt.drill;if(!d||this.judged)return;const b=this.ball,me=this.P[0];
+    const d=(this.opt.drill==='over'?'pass':this.opt.drill);if(!d||this.judged)return;const b=this.ball,me=this.P[0];
+    if(this.opt.drill==='over'){if(this.state==='dead'){const inn=this.atk&&this.atk.p===me&&Math.abs(b.x)<=HW+R&&Math.abs(b.z)<=HL+R&&b.z<0;this.judged=true;this.ev('drill',{ok:inn,msg:inn?'Over and in!':'Missed'});}return;}
     const done=(ok,msg)=>{this.judged=true;this.ev('drill',{ok,msg});};
     if(this.state==='dead'){ if(this.atk&&this.atk.p===me&&(d==='spike'||d==='serve'||d==='block')){const inn=Math.abs(b.x)<=HW+R&&Math.abs(b.z)<=HL+R&&b.z<0;done(inn,inn?'In!':'Out');}else done(false,d==='block'?'Past the block':'Missed');return;}
     if((d==='pass'||d==='set')&&this.last===me&&b.vy<0){const y=d==='pass'?2.2:2.9;if(b.y<=y){const tx=d==='pass'?clamp(me.x*.35+this.P[1].x*.3,-2.4,2.4):this.P[1].x,tz=d==='pass'?1.8:1.05,e=hyp(b.x-tx,b.z-tz);done(e<1.15,e<.5?'Perfect ball':e<1.15?'Good ball':'Off target');}}

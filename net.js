@@ -1,7 +1,7 @@
 // ===== Online play =====
 // Browsers connect straight to each other (WebRTC, through PeerJS's free matchmaking service). The person who opens
 // the room keeps score and runs any AI players. Every player decides their own contacts, so timing feels local.
-const NSPD=.85,WEB_URL='https://lucaszhao78.github.io/sideout/',PFX='sideout-v1-';
+const NSPD=.85,WEB_URL='https://lucaszhao78.github.io/sideout/',PFX='sideout-v2-';
 const LINK={peer:null,host:false,conns:[],slots:[],size:1,state:'off',off:0,c0:0,rtt:0,msg:'',code:'',quick:false,up:null,best:[],sent:0,pinged:0,tok:0};
 const nclock=()=>performance.now()/1000*NSPD+LINK.off;
 const clean=n=>String(n||'').replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,12)||'Player';
