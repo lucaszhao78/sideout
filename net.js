@@ -120,7 +120,7 @@ setInterval(()=>{ // clock sync and lost players
   if(LINK.host)for(const c of[...LINK.conns])if(now-c.seen>9000)dropped(c);
   if(LINK.state==='play'){const r=LINK.host?Math.max(0,...LINK.conns.map(c=>c.rtt||0)):LINK.rtt;$('pg').textContent=r?Math.round(r)+' ms':'';}
 },500);
-try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),30)'],{type:'text/javascript'})));w.onmessage=()=>{if(document.hidden&&LINK.state==='play'&&mode&&mode.net&&G){netTick();events();}};}catch(e){} // keeps the match alive if the host switches tabs
+try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),30)'],{type:'text/javascript'})));w.onmessage=()=>{if((document.hidden||performance.now()-lastT>150)&&LINK.state==='play'&&mode&&mode.net&&G){netTick();events();}};}catch(e){} // keeps the match alive if the host switches tabs
 
 // ---------- screens ----------
 function netPage(){
